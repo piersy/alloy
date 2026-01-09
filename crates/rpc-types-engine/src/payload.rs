@@ -1473,7 +1473,7 @@ impl ExecutionPayload {
     /// Returns the blob fee for _this_ block according to the EIP-4844 spec.
     ///
     /// Returns `None` if `excess_blob_gas` is None
-    pub fn blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    pub fn blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.excess_blob_gas()?))
     }
 
@@ -1482,7 +1482,7 @@ impl ExecutionPayload {
     /// Returns `None` if `excess_blob_gas` is None.
     ///
     /// See also [Self::next_block_excess_blob_gas]
-    pub fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    pub fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.next_block_excess_blob_gas(blob_params)?))
     }
 

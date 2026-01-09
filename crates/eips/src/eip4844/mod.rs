@@ -250,7 +250,7 @@ pub fn kzg_to_versioned_hash(commitment: &[u8]) -> B256 {
 /// See also [the EIP-4844 helpers](https://eips.ethereum.org/EIPS/eip-4844#helpers)
 /// (`calc_excess_blob_gas`).
 #[inline]
-pub const fn calc_excess_blob_gas(parent_excess_blob_gas: u64, parent_blob_gas_used: u64) -> u64 {
+pub fn calc_excess_blob_gas(parent_excess_blob_gas: u64, parent_blob_gas_used: u64) -> u64 {
     eip7840::BlobParams::cancun().next_block_excess_blob_gas_osaka(
         parent_excess_blob_gas,
         parent_blob_gas_used,
@@ -264,7 +264,7 @@ pub const fn calc_excess_blob_gas(parent_excess_blob_gas: u64, parent_blob_gas_u
 /// See also [the EIP-4844 helpers](https://eips.ethereum.org/EIPS/eip-4844#helpers)
 /// (`get_blob_gasprice`).
 #[inline]
-pub const fn calc_blob_gasprice(excess_blob_gas: u64) -> u128 {
+pub fn calc_blob_gasprice(excess_blob_gas: u64) -> U256 {
     eip7840::BlobParams::cancun().calc_blob_fee(excess_blob_gas)
 }
 
@@ -279,25 +279,25 @@ pub const fn calc_blob_gasprice(excess_blob_gas: u64) -> u128 {
 ///
 /// This function panics if `denominator` is zero.
 #[inline]
-pub const fn fake_exponential(factor: u128, numerator: u128, denominator: u128) -> u128 {
+pub fn fake_exponential(factor: u128, numerator: u128, denominator: u128) -> U256 {
     assert!(denominator != 0, "attempt to divide by zero");
 
-    let mut i = 1;
-    let mut output = 0;
-    let mut numerator_accum = factor * denominator;
-    while numerator_accum > 0 {
+    let mut i = 1u128;
+    let mut output = U256::ZERO;
+    let mut numerator_accum = U256::from(factor) * U256::from(denominator);
+    while numerator_accum > U256::ZERO {
         output += numerator_accum;
 
         // Use checked multiplication to prevent overflow
-        let Some(val) = numerator_accum.checked_mul(numerator) else {
+        let Some(val) = numerator_accum.checked_mul(U256::from(numerator)) else {
             break;
         };
 
         // Denominator is asserted as not zero at the start of the function.
-        numerator_accum = val / (denominator * i);
+        numerator_accum = val / (U256::from(denominator) * U256::from(i));
         i += 1;
     }
-    output / denominator
+    output / U256::from(denominator)
 }
 
 #[cfg(test)]
@@ -350,24 +350,24 @@ mod tests {
     #[test]
     fn test_calc_blob_fee() {
         let blob_fee_vectors = &[
-            (0, 1),
-            (2314057, 1),
-            (2314058, 2),
-            (10 * 1024 * 1024, 23),
+            (0, 1u128),
+            (2314057, 1u128),
+            (2314058, 2u128),
+            (10 * 1024 * 1024, 23u128),
             // calc_blob_gasprice approximates `e ** (excess_blob_gas /
             // BLOB_GASPRICE_UPDATE_FRACTION)` using Taylor expansion
             //
             // to roughly find where boundaries will be hit:
             // 2 ** bits = e ** (excess_blob_gas / BLOB_GASPRICE_UPDATE_FRACTION)
             // excess_blob_gas = ln(2 ** bits) * BLOB_GASPRICE_UPDATE_FRACTION
-            (148099578, 18446739238971471609), // output is just below the overflow
-            (148099579, 18446744762204311910), // output is just after the overflow
-            (161087488, 902580055246494526580),
+            (148099578, 18446739238971471609u128), // output is just below the overflow
+            (148099579, 18446744762204311910u128), // output is just after the overflow
+            (161087488, 902580055246494526580u128),
         ];
 
         for &(excess, expected) in blob_fee_vectors {
             let actual = calc_blob_gasprice(excess);
-            assert_eq!(actual, expected, "test: {excess}");
+            assert_eq!(actual, U256::from(expected), "test: {excess}");
         }
     }
 
@@ -393,7 +393,7 @@ mod tests {
             (1, 380928, BLOB_GASPRICE_UPDATE_FRACTION.try_into().unwrap(), 1),
         ] {
             let actual = fake_exponential(factor as u128, numerator as u128, denominator as u128);
-            assert_eq!(actual, expected, "test: {t:?}");
+            assert_eq!(actual, U256::from(expected), "test: {t:?}");
         }
     }
 
@@ -418,7 +418,7 @@ mod tests {
         let result = fake_exponential(factor, numerator, denominator);
 
         // The result should be a valid value (not panic)
-        assert!(result > 0);
+        assert!(result > U256::ZERO);
 
         // Test with Prague parameters
         let prague_params = crate::eip7840::BlobParams::prague();

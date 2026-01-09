@@ -199,7 +199,7 @@ impl Header {
     /// Returns the blob fee for _this_ block according to the EIP-4844 spec.
     ///
     /// Returns `None` if `excess_blob_gas` is None
-    pub fn blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    pub fn blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.excess_blob_gas?))
     }
 
@@ -208,7 +208,7 @@ impl Header {
     /// Returns `None` if `excess_blob_gas` is None.
     ///
     /// See also [Self::next_block_excess_blob_gas]
-    pub fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    pub fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.next_block_excess_blob_gas(blob_params)?))
     }
 
@@ -639,7 +639,7 @@ pub trait BlockHeader {
     /// Returns the blob fee for _this_ block according to the EIP-4844 spec.
     ///
     /// Returns `None` if `excess_blob_gas` is None
-    fn blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    fn blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.excess_blob_gas()?))
     }
 
@@ -668,7 +668,7 @@ pub trait BlockHeader {
     /// Returns `None` if `excess_blob_gas` is None.
     ///
     /// See also [BlockHeader::next_block_excess_blob_gas]
-    fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<u128> {
+    fn next_block_blob_fee(&self, blob_params: BlobParams) -> Option<U256> {
         Some(blob_params.calc_blob_fee(self.next_block_excess_blob_gas(blob_params)?))
     }
 
@@ -676,7 +676,7 @@ pub trait BlockHeader {
     /// argument.
     ///
     /// Returns `None` if the `blob_params` are `None`.
-    fn maybe_next_block_blob_fee(&self, blob_params: Option<BlobParams>) -> Option<u128> {
+    fn maybe_next_block_blob_fee(&self, blob_params: Option<BlobParams>) -> Option<U256> {
         self.next_block_blob_fee(blob_params?)
     }
 
