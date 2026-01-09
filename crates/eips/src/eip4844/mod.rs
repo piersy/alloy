@@ -327,6 +327,51 @@ pub fn fake_exponential(factor: u128, numerator: u128, denominator: u128) -> u12
         .expect("fake_exponential overflow (result does not fit in u128)")
 }
 
+/// Approximates `factor * e ** (numerator / denominator)` using Taylor expansion.
+///
+/// This is an alternative implementation using `U256` instead of `BigUint`.
+///
+/// See also [the EIP-4844 helpers](https://eips.ethereum.org/EIPS/eip-4844#helpers)
+/// (`fake_exponential`).
+///
+/// # Panics
+///
+/// This function panics if `denominator` is zero.
+#[inline]
+pub fn fake_exponential_u256(factor: u128, numerator: u128, denominator: u128) -> u128 {
+    assert!(denominator != 0, "attempt to divide by zero");
+
+    if numerator / denominator > MAX_RATIO_FAKE_EXPONENTIAL {
+        panic!("ratio of numerator and denominator is larger than 88 which would cause the result to overflow u128");
+    }
+    let denominator_u256 = U256::from(denominator);
+    let numerator_u256 = U256::from(numerator);
+
+    let mut i: u128 = 1;
+    let mut output = U256::ZERO;
+    let mut numerator_accum = U256::from(factor) * denominator_u256;
+
+    while !numerator_accum.is_zero() {
+        output += numerator_accum;
+
+        // Equivalent to: accum = (accum * numerator) / (denominator * i)
+        numerator_accum *= numerator_u256;
+        numerator_accum /= denominator_u256;
+        numerator_accum /= U256::from(i);
+
+        i += 1;
+    }
+
+    let result = output / denominator_u256;
+
+    // Convert to u128, checking for overflow
+    if result > U256::from(u128::MAX) {
+        panic!("fake_exponential_u256 overflow (result does not fit in u128)");
+    }
+
+    result.to::<u128>()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,5 +501,51 @@ mod tests {
         let numerator = 88u128; // Very large excess blob gas
         let denominator = 1; // BLOB_GASPRICE_UPDATE_FRACTION_PECTRA
         fake_exponential(factor, numerator, denominator);
+    }
+
+    #[test]
+    fn fake_exp_u256() {
+        // Test that the U256 implementation produces the same results as BigUint
+        for t @ &(factor, numerator, denominator, expected) in &[
+            (1u64, 0u64, 1u64, 1u128),
+            (38493, 0, 1000, 38493),
+            (0, 1234, 2345, 0),
+            (1, 2, 1, 6), // approximate 7.389
+            (1, 4, 2, 6),
+            (1, 3, 1, 16), // approximate 20.09
+            (1, 6, 2, 18),
+            (1, 4, 1, 49), // approximate 54.60
+            (1, 8, 2, 50),
+            (10, 8, 2, 542), // approximate 540.598
+            (11, 8, 2, 596), // approximate 600.58
+            (1, 5, 1, 136),  // approximate 148.4
+            (1, 5, 2, 11),   // approximate 12.18
+            (2, 5, 2, 23),   // approximate 24.36
+            (1, 50000000, 2225652, 5709098764),
+            (1, 380928, BLOB_GASPRICE_UPDATE_FRACTION.try_into().unwrap(), 1),
+            (1, 299453931, 5007716, 93359993185840258978230108), // diverged from geth due to internal overflow before using num_bigint.
+            (1, 88, 1, 165162653699637111792770913913821835905), // Max allowed ratio of 88
+        ] {
+            let actual = fake_exponential_u256(factor as u128, numerator as u128, denominator as u128);
+            assert_eq!(actual, expected, "test: {t:?}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "ratio")]
+    fn fake_exp_u256_panics_on_large_numerator_denominator_ratio() {
+        let factor = 1u128;
+        let numerator = 89u128;
+        let denominator = 1;
+        fake_exponential_u256(factor, numerator, denominator);
+    }
+
+    #[test]
+    #[should_panic(expected = "overflow")]
+    fn fake_exp_u256_panics_when_result_overflows_u128() {
+        let factor = 100u128;
+        let numerator = 88u128;
+        let denominator = 1;
+        fake_exponential_u256(factor, numerator, denominator);
     }
 }

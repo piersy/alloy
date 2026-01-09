@@ -75,6 +75,7 @@ alloy-primitives = { workspace = true, features = [
 arbitrary = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 rand.workspace = true
+criterion.workspace = true
 
 [features]
 default = ["std", "kzg-sidecar"]
@@ -130,3 +131,7 @@ borsh = [
 	"alloy-eip2930/borsh",
 	"alloy-eip7702/borsh",
 ]
+
+[[bench]]
+name = "fake_exponential"
+harness = false
