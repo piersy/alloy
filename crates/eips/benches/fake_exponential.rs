@@ -1,4 +1,5 @@
 use alloy_eips::eip4844::{fake_exponential, fake_exponential_u256, BLOB_GASPRICE_UPDATE_FRACTION};
+use alloy_eips::eip7892::{BPO2_BASE_UPDATE_FRACTION};
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 fn benchmark_fake_exponential(c: &mut Criterion) {
@@ -63,6 +64,27 @@ fn benchmark_fake_exponential(c: &mut Criterion) {
                 black_box(1),
                 black_box(380928),
                 black_box(BLOB_GASPRICE_UPDATE_FRACTION as u128),
+            )
+        })
+    });
+
+    // Realistic
+    group.bench_function("bigint_realistic", |b| {
+        b.iter(|| {
+            fake_exponential(
+                black_box(1),
+                black_box(193634108),
+                black_box(BPO2_BASE_UPDATE_FRACTION),
+            )
+        })
+    });
+
+    group.bench_function("u256_realistic", |b| {
+        b.iter(|| {
+            fake_exponential_u256(
+                black_box(1),
+                black_box(193634108),
+                black_box(BPO2_BASE_UPDATE_FRACTION),
             )
         })
     });
